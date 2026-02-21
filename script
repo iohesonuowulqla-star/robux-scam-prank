@@ -1,0 +1,62 @@
+local player = game.Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "robux"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = playerGui
+
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 300, 0, 150)
+frame.Position = UDim2.new(0.5, -150, 0.5, -75)
+frame.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+frame.BorderSizePixel = 0
+frame.Parent = screenGui
+
+local button = Instance.new("TextButton")
+button.Name = "RobuxButton"
+button.Size = UDim2.new(0, 120, 0, 40)
+button.Position = UDim2.new(0.5, -60, 0.5, -20)
+button.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+button.Text = "FREE ROBUX"
+button.TextColor3 = Color3.new(1, 1, 1)
+button.Font = Enum.Font.SourceSansBold
+button.TextSize = 18
+button.Parent = frame
+
+instance.new("UICorner"
+UICorner.Parent = RobuxButton
+UICorner.CornerRadius = 1
+
+button.MouseButton1Click:Connect(function()
+    local StarterGui = game:GetService("StarterGui")
+
+    StarterGui:SetCore("SendNotification", {
+        Title = "⏰️",
+        Text = "In Process..",
+        Icon = "",
+        Duration = 5,
+    })
+    
+    task.wait(0.1) 
+
+    StarterGui:SetCore("SendNotification", {
+        Title = "⏰️",
+        Text = "Process Success..",
+        Icon = "",
+        Duration = 5,
+    })
+
+    task.wait(0.1)
+
+    StarterGui:SetCore("SendNotification", {
+        Title = "Success |✅️|",
+        Text = "Please await while we give u the robux now.",
+        Icon = "",
+        Duration = 5,
+    })
+
+    task.wait(0.1)
+    
+    player:Kick("SCAMMED U SKID")
+end)
