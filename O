@@ -1,0 +1,268 @@
+--// 🌪️ STORM CHASER GAME v2 (NO VEHICLES, FULL SIM) //--
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Lighting = game:GetService("Lighting")
+local Workspace = game:GetService("Workspace")
+
+local player = Players.LocalPlayer
+
+---------------------------------------------------
+-- STORM STATE
+---------------------------------------------------
+local stage = 0
+local life = 0
+local t = 0
+
+local origin = Vector3.new(0,0,0)
+local dir = Vector3.new(1,0,0)
+local speed = 12
+
+---------------------------------------------------
+-- EF SCALE
+---------------------------------------------------
+local EF = {
+	[0]={R=10,H=70,F=15},
+	[1]={R=18,H=100,F=25},
+	[2]={R=30,H=140,F=45},
+	[3]={R=50,H=190,F=75},
+	[4]={R=80,H=250,F=120},
+	[5]={R=120,H=330,F=180},
+}
+
+---------------------------------------------------
+-- UI (RADAR + STATUS)
+---------------------------------------------------
+local gui = Instance.new("ScreenGui", player:WaitForChild("PlayerGui"))
+gui.Name = "StormUI"
+
+local radar = Instance.new("Frame", gui)
+radar.Size = UDim2.new(0,180,0,180)
+radar.Position = UDim2.new(0,20,0,20)
+radar.BackgroundColor3 = Color3.fromRGB(10,10,10)
+radar.BorderSizePixel = 0
+
+local dot = Instance.new("Frame", radar)
+dot.Size = UDim2.new(0,8,0,8)
+dot.AnchorPoint = Vector2.new(0.5,0.5)
+dot.BackgroundColor3 = Color3.fromRGB(255,0,0)
+
+local label = Instance.new("TextLabel", gui)
+label.Size = UDim2.new(0,200,0,30)
+label.Position = UDim2.new(0,20,0,210)
+label.BackgroundTransparency = 1
+label.TextColor3 = Color3.new(1,1,1)
+label.Text = "Storm: FORMING"
+
+---------------------------------------------------
+-- VISUAL STORM MODEL (LIGHTWEIGHT)
+---------------------------------------------------
+local model = Instance.new("Model", workspace)
+model.Name = "StormCore"
+
+local funnel = {}
+for i=1,10 do
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.CanCollide = false
+	p.Shape = Enum.PartType.Ball
+	p.Material = Enum.Material.SmoothPlastic
+	p.Color = Color3.fromRGB(120,120,120)
+	p.Size = Vector3.new(1,1,1)
+	p.Parent = model
+	table.insert(funnel, p)
+end
+
+---------------------------------------------------
+-- CLOUD + RAIN
+---------------------------------------------------
+local cloud = Instance.new("Part")
+cloud.Anchored = true
+cloud.CanCollide = false
+cloud.Size = Vector3.new(600,1,600)
+cloud.Transparency = 0.45
+cloud.Color = Color3.fromRGB(35,35,35)
+cloud.Parent = model
+
+local rain = Instance.new("ParticleEmitter", cloud)
+rain.Texture = "rbxassetid://241837157"
+rain.Rate = 800
+rain.Speed = NumberRange.new(90)
+rain.Lifetime = NumberRange.new(1)
+rain.Size = NumberSequence.new(0.2)
+
+---------------------------------------------------
+-- LIGHTNING
+---------------------------------------------------
+local function lightning()
+	Lighting.Brightness = 6
+	task.wait(0.06)
+	Lighting.Brightness = 1
+end
+
+---------------------------------------------------
+-- STORM MOVEMENT
+---------------------------------------------------
+local function moveStorm(dt)
+	origin += dir * speed * dt
+
+	if math.random() < 0.004 then
+		dir = (dir + Vector3.new(math.random(-1,1),0,math.random(-1,1))).Unit
+	end
+end
+
+---------------------------------------------------
+-- WIND SYSTEM (OPTIMIZED REGION SCAN)
+---------------------------------------------------
+local function applyWind(data)
+	local parts = Workspace:GetPartBoundsInRadius(origin, data.R * 1.5)
+
+	for _,p in ipairs(parts) do
+		if p:IsA("BasePart") and not p.Anchored then
+			local offset = p.Position - origin
+			local dist = offset.Magnitude
+
+			if dist < data.R then
+				local dirTo = offset.Unit
+				local tangent = Vector3.new(-dirTo.Z,0,dirTo.X)
+
+				p.AssemblyLinearVelocity += (
+					-dirTo * data.F +
+					tangent * data.F * 0.7 +
+					Vector3.new(0,data.F*1.2,0)
+				) * 0.02
+			end
+		end
+	end
+
+	-- PLAYER
+	local char = player.Character
+	if char and char:FindFirstChild("HumanoidRootPart") then
+		local root = char.HumanoidRootPart
+		local offset = root.Position - origin
+		local dist = offset.Magnitude
+
+		if dist < data.R then
+			local dirTo = offset.Unit
+			local tangent = Vector3.new(-dirTo.Z,0,dirTo.X)
+
+			root.AssemblyLinearVelocity += (
+				-dirTo * data.F +
+				tangent * data.F * 0.6 +
+				Vector3.new(0,data.F,0)
+			) * 0.02
+		end
+	end
+end
+
+---------------------------------------------------
+-- RADAR UPDATE
+---------------------------------------------------
+local function updateRadar()
+	local char = player.Character
+	if not char then return end
+
+	local root = char:FindFirstChild("HumanoidRootPart")
+	if not root then return end
+
+	local diff = origin - root.Position
+
+	dot.Position = UDim2.new(
+		0.5 + diff.X/1000,
+		0,
+		0.5 + diff.Z/1000,
+		0
+	)
+end
+
+---------------------------------------------------
+-- MAIN LOOP
+---------------------------------------------------
+RunService.Heartbeat:Connect(function(dt)
+	t += dt
+	life += dt
+
+	local data = EF[stage]
+
+	---------------------------------------------------
+	-- STORM EVOLUTION
+	---------------------------------------------------
+	if life > 10 and stage < 5 then
+		stage += 1
+		life = 0
+	end
+
+	---------------------------------------------------
+	-- MOVE STORM
+	---------------------------------------------------
+	moveStorm(dt)
+
+	---------------------------------------------------
+	-- CLOUD POSITION
+	---------------------------------------------------
+	cloud.Position = origin + Vector3.new(0,data.H,0)
+
+	---------------------------------------------------
+	-- FUNNEL
+	---------------------------------------------------
+	for i,p in ipairs(funnel) do
+		local h = i/#funnel
+
+		local strength = stage/5
+
+		if h <= strength then
+			local r = data.R * (1-h)
+			local a = t * (2 + stage*0.5) + i
+
+			local x = math.cos(a)*r
+			local z = math.sin(a)*r
+			local y = h * data.H
+
+			p.Position = origin + Vector3.new(x,y,z)
+			p.Size = Vector3.new(r*1.5,r*1.5,r*1.5)
+		else
+			p.Size = Vector3.zero
+		end
+	end
+
+	---------------------------------------------------
+	-- ATMOSPHERE
+	---------------------------------------------------
+	Lighting.ClockTime = 0
+	Lighting.FogEnd = 700 - stage * 80
+	Lighting.Brightness = math.clamp(1 - stage*0.15, 0.2, 1)
+	Lighting.FogColor = Color3.fromRGB(15,15,15)
+
+	---------------------------------------------------
+	-- LIGHTNING
+	---------------------------------------------------
+	if math.random() < 0.002 then
+		lightning()
+	end
+
+	---------------------------------------------------
+	-- GAME UI
+	---------------------------------------------------
+	local names = {"FORMING","WEAK","MODERATE","STRONG","SEVERE","VIOLENT"}
+	label.Text = "Storm: " .. names[stage+1]
+
+	---------------------------------------------------
+	-- WIND
+	---------------------------------------------------
+	applyWind(data)
+
+	---------------------------------------------------
+	-- RADAR
+	---------------------------------------------------
+	updateRadar()
+end)
+
+---------------------------------------------------
+-- INIT POSITION
+---------------------------------------------------
+task.wait(1)
+
+local char = player.Character or player.CharacterAdded:Wait()
+local root = char:WaitForChild("HumanoidRootPart")
+
+origin = root.Position + Vector3.new(0,120,0)
